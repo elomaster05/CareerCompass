@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<h1>Your Assessment Results</h1>
+<section class="card"><div class="big">{{r.total}} / 100</div><div><span class="tag eligible">{{r.level}}</span></div>
+<p class="muted">Placement readiness score · {{r.right}} of 20 correct, {{r.answered}} answered</p></section>
+<section class="card"><h2>Category-wise performance</h2>{% for c,v in r.cats.items() %}<div class="bar" style="grid-template-columns:220px 1fr 40px"><span>{{c}}</span><i style="width:{{v}}%"></i><em>{{v}}%</em></div>{% endfor %}</section>
+<div class="row noprint"><button onclick="window.print()">Download report</button><a class="ghost" href="/assessment/restart">Take assessment again</a><a class="ghost" href="/reports">View full readiness report</a></div>{% endblock %}

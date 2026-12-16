@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block body %}
 <h1>Career Readiness Dashboard</h1><p class="muted">{{p.get('full_name',session.name)}} · {{p.get('branch','')}} · {{p.get('college','')}}</p>
+{% if r.no_assess %}<p class="flash">Your score is not final yet. <a href="/assessment/0">Take the assessment</a> to complete it.</p>{% endif %}
 <div class="grid"><section class="card"><h2>Placement Readiness</h2>
 <div class="ring" style="--v:{{r.score}}"><b>{{r.score}}%</b><span>{{r.level}}</span></div>
 {% for k,v in r.parts.items() %}<div class="bar"><span>{{k}}</span><i style="width:{{v}}%"></i><em>{{v}}%</em></div>{% endfor %}</section>

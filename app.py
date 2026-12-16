@@ -1,5 +1,5 @@
 """CareerCompass - Intelligent Placement Readiness & Skill Gap Analyzer (Flask)."""
-import os, json, sqlite3
+import os, json, sqlite3, random
 from flask import Flask, render_template, request, redirect, session, flash, g
 from werkzeug.security import generate_password_hash, check_password_hash
 import pandas as pd, numpy as np
@@ -63,6 +63,8 @@ def analyse(p):
     projects = min(len(lines("projects")) / 3, 1) * 100
     experience = min((len(lines("internships")) + len(lines("certs"))) / 3, 1) * 100
     score = round(.25 * academic + .35 * skills + .2 * projects + .2 * experience)
+    asm = assess_result(p)
+    if asm: score = round(.6 * asm["total"] + .4 * score)  # assessment marks carry 60% of readiness
     level = "Excellent" if score >= 80 else "Good" if score >= 65 else "Average" if score >= 45 else "Needs work"
     wanted = pd.Series([max(r.get(s, 0) for r in COMPANIES.req) for s in SKILLS], index=SKILLS)
     gaps = [(s, int(wanted[s]), mine[s]) for s in SKILLS if mine[s] < wanted[s]]
@@ -77,7 +79,9 @@ def analyse(p):
     tips = [f"Move {g[0]} to {['', 'Beginner', 'Intermediate', 'Advanced'][g[1]]} level" for g in gaps[:4]]
     if projects < 100: tips.append("Add more projects (aim for 3) with GitHub links")
     if experience < 100: tips.append("Add an internship or certification")
-    return dict(score=score, level=level, parts=dict(Academic=round(academic), Skills=round(skills), Projects=round(projects), Experience=round(experience)),
+    parts = dict(Academic=round(academic), Skills=round(skills), Projects=round(projects), Experience=round(experience))
+    if asm: parts["Assessment"] = asm["total"]
+    return dict(score=score, level=level, parts=parts, no_assess=not asm,
                 mine=mine, gaps=gaps, companies=rows, tips=tips)
 
 def get_profile():
@@ -128,5 +132,91 @@ def step(name):
 
 @app.route("/reports")
 def reports(): return render_template("reports.html", r=analyse(get_profile()), p=get_profile())
+
+# ---- Placement Readiness Assessment (20 MCQs, 4 categories) ----
+DSA, CORE, TECH, GK = "Data Structures & Algorithms", "Core Concepts", "Technical Aptitude", "General Knowledge"
+QUESTIONS = [
+ (DSA, "Which principle does a stack follow?", ["FIFO", "LIFO", "Random access", "Priority order"], 1),
+ (DSA, "Time complexity of binary search?", ["O(n)", "O(log n)", "O(n log n)", "O(1)"], 1),
+ (DSA, "Which data structure follows FIFO?", ["Stack", "Queue", "Tree", "Graph"], 1),
+ (DSA, "Which sort has O(n log n) worst-case time?", ["Bubble sort", "Merge sort", "Quick sort", "Insertion sort"], 1),
+ (DSA, "Which BST traversal gives sorted order?", ["Preorder", "Inorder", "Postorder", "Level order"], 1),
+ (CORE, "Which SQL command retrieves data?", ["GET", "SELECT", "FETCH", "EXTRACT"], 1),
+ (CORE, "Which OOP concept hides internal data?", ["Inheritance", "Encapsulation", "Polymorphism", "Recursion"], 1),
+ (CORE, "Which part of an OS manages processes and memory?", ["Compiler", "Kernel", "Assembler", "Loader"], 1),
+ (CORE, "A primary key must be...", ["Allowed to be NULL", "Unique for each row", "Duplicated", "Always text"], 1),
+ (CORE, "HTTP status code for 'Not Found'?", ["200", "301", "404", "500"], 2),
+ (TECH, "Next number: 2, 6, 12, 20, ?", ["28", "30", "32", "36"], 1),
+ (TECH, "5 machines make 5 items in 5 min. 100 machines make 100 items in?", ["100 min", "20 min", "5 min", "1 min"], 2),
+ (TECH, "Binary of decimal 10?", ["1010", "1100", "1001", "1110"], 0),
+ (TECH, "Output of print(2**3) in Python?", ["6", "8", "9", "5"], 1),
+ (TECH, "Average of 10, 20, 30, 40?", ["20", "25", "30", "35"], 1),
+ (GK, "CPU stands for?", ["Central Processing Unit", "Computer Personal Unit", "Central Program Utility", "Core Processing Utility"], 0),
+ (GK, "Who created Python?", ["James Gosling", "Guido van Rossum", "Dennis Ritchie", "Linus Torvalds"], 1),
+ (GK, "Android is developed by?", ["Apple", "Google", "Microsoft", "IBM"], 1),
+ (GK, "HTML stands for?", ["HyperText Markup Language", "High Text Machine Language", "HyperTool Multi Language", "Home Text Markup Link"], 0),
+ (GK, "Git is mainly used for?", ["Version control", "Image editing", "Web hosting", "Antivirus"], 0),
+ (DSA, "Which data structure does BFS use?", ["Stack", "Queue", "Heap", "Set"], 1),
+ (DSA, "Worst-case time of linear search?", ["O(1)", "O(log n)", "O(n)", "O(n^2)"], 2),
+ (CORE, "Which SQL clause filters rows?", ["GROUP BY", "ORDER BY", "WHERE", "LIMIT"], 2),
+ (CORE, "Which OSI layer handles routing?", ["Physical", "Network", "Session", "Application"], 1),
+ (TECH, "What is 15% of 200?", ["20", "25", "30", "35"], 2),
+ (TECH, "Next number: 1, 4, 9, 16, ?", ["20", "24", "25", "36"], 2),
+ (GK, "Which language styles web pages?", ["SQL", "CSS", "Java", "C"], 1),
+ (GK, "Which company makes the Chrome browser?", ["Mozilla", "Google", "Apple", "Opera"], 1),
+ # Add more questions here: (category, "question", [4 options], index_of_correct_option)
+]
+PER_CAT = 5  # questions picked from each category per attempt (4 categories x 5 = 20)
+from questions_bank import BANK  # extra questions live in questions_bank.py
+_k = {"DSA": DSA, "CORE": CORE, "TECH": TECH, "GK": GK}
+QUESTIONS += [(_k[c], q, o, a) for c, q, o, a in BANK]
+def _mix(i, x):  # fixed shuffle of options so the correct answer is not always in the same spot
+    c, t, o, a = x; ans = o[a]; o = o[:]; random.Random(i).shuffle(o); return (c, t, o, o.index(ans))
+QUESTIONS[:] = [_mix(i, x) for i, x in enumerate(QUESTIONS)]
+
+def pick_quiz():
+    chosen = []
+    for cat in (DSA, CORE, TECH, GK):
+        ids = [i for i, x in enumerate(QUESTIONS) if x[0] == cat]
+        chosen += random.sample(ids, min(PER_CAT, len(ids)))
+    random.shuffle(chosen); return chosen
+
+def assess_result(p):
+    ans = p.get("answers")
+    if not ans: return None
+    quiz = p.get("quiz") or list(range(min(20, len(QUESTIONS))))
+    cats = {}
+    for pos, qi in enumerate(quiz):
+        c, a = QUESTIONS[qi][0], QUESTIONS[qi][3]
+        t = cats.setdefault(c, [0, 0]); t[1] += 1; t[0] += ans.get(str(pos)) == a
+    right = sum(v[0] for v in cats.values())
+    total = round(right / len(quiz) * 100)
+    return dict(total=total, right=right, n=len(quiz), answered=len(ans), cats={c: round(v[0] / v[1] * 100) for c, v in cats.items()},
+                level="Excellent" if total >= 80 else "Good" if total >= 65 else "Average" if total >= 45 else "Needs work")
+
+def save_profile(p):
+    q("DELETE FROM profile WHERE user_id=?", (session["uid"],), commit=True)
+    q("INSERT INTO profile(user_id,data) VALUES(?,?)", (session["uid"], json.dumps(p)), commit=True)
+
+@app.route("/assessment/restart")
+def restart():
+    p = get_profile(); p.pop("answers", None); p.pop("quiz", None); save_profile(p); return redirect("/assessment/0")
+
+@app.route("/assessment/<int:n>", methods=["GET", "POST"])
+def question(n):
+    p = get_profile(); ans = p.setdefault("answers", {}); quiz = p.get("quiz")
+    if not quiz: quiz = p["quiz"] = pick_quiz(); save_profile(p)
+    if n >= len(quiz): return redirect("/assessment/results")
+    if request.method == "POST":
+        if request.form.get("skip"): ans.pop(str(n), None)
+        elif request.form.get("opt"): ans[str(n)] = int(request.form["opt"])
+        save_profile(p)
+        return redirect(f"/assessment/{n+1}" if n + 1 < len(quiz) else "/assessment/results")
+    return render_template("assessment.html", n=n, total=len(quiz), q=QUESTIONS[quiz[n]], sel=ans.get(str(n)))
+
+@app.route("/assessment/results")
+def assessment_results():
+    r = assess_result(get_profile())
+    return render_template("result.html", r=r, p=get_profile()) if r else redirect("/assessment/0")
 
 if __name__ == "__main__": app.run(debug=True)

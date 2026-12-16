@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}
+<h1>Placement Readiness Assessment</h1><p class="muted">Answer the questions to evaluate your placement readiness.</p>
+<div class="row"><span>Question {{n+1}} of {{total}}</span><span>{{ (n/total*100)|round|int }}% completed</span></div>
+<div class="prog"><i style="width:{{ n/total*100 }}%"></i></div><br>
+<form method="post" class="card quiz"><h2>{{n+1}}. {{q[1]}}</h2>
+{% for o in q[2] %}<label class="opt"><input type="radio" name="opt" value="{{loop.index0}}" {{ 'checked' if sel==loop.index0 }}> {{o}}</label>{% endfor %}
+<div class="row"><button class="ghost" name="skip" value="1">Skip question</button>
+{% if n>0 %}<a class="ghost" href="/assessment/{{n-1}}">Back</a>{% endif %}
+<button>{{ 'Finish assessment' if n+1==total else 'Next question' }}</button></div></form>{% endblock %}

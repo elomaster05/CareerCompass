@@ -3,6 +3,7 @@
 {% if session.uid %}<aside><div class="logo">&#129517; CareerCompass</div>
 {% for k,t in [('profile','Profile'),('skills','Skills'),('projects','Projects & Experience'),('certs','Certifications'),('preferences','Career Preference')] %}
 <a href="/step/{{k}}" class="{{ 'on' if request.path=='/step/'+k }}">{{t}}</a>{% endfor %}
+<a href="/assessment/0" class="{{ 'on' if request.path.startswith('/assessment') and 'results' not in request.path }}">Assessment</a><a href="/assessment/results" class="{{ 'on' if 'results' in request.path }}">Results</a>
 <a href="/reports" class="{{ 'on' if request.path=='/reports' }}">Reports</a><a href="/logout">Logout</a></aside>{% endif %}
-<main class="{{ 'full' if not session.uid }}">{% with m=get_flashed_messages() %}{% for x in m %}<p class="flash">{{x}}</p>{% endfor %}{% endwith %}
+<main class="{{ 'full' if not session.uid }}">{% if session.uid %}{% with m=get_flashed_messages() %}{% for x in m %}<p class="flash">{{x}}</p>{% endfor %}{% endwith %}{% endif %}
 {% block body %}{% endblock %}</main></body></html>
