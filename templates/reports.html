@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block body %}
+<h1>Career Readiness Dashboard</h1><p class="muted">{{p.get('full_name',session.name)}} · {{p.get('branch','')}} · {{p.get('college','')}}</p>
+<div class="grid"><section class="card"><h2>Placement Readiness</h2>
+<div class="ring" style="--v:{{r.score}}"><b>{{r.score}}%</b><span>{{r.level}}</span></div>
+{% for k,v in r.parts.items() %}<div class="bar"><span>{{k}}</span><i style="width:{{v}}%"></i><em>{{v}}%</em></div>{% endfor %}</section>
+<section class="card"><h2>Skill Gap Analysis</h2>{% for s,need,have in r.gaps %}
+<div class="gap"><b>{{s}}</b><span>have {{['None','Beginner','Intermediate','Advanced'][have]}} · need {{['','Beginner','Intermediate','Advanced'][need]}}</span></div>
+{% else %}<p>No gaps found. Nice work.</p>{% endfor %}</section></div>
+<section class="card"><h2>Company / Role Matching</h2><table><tr><th>Company</th><th>Role</th><th>Match</th><th>Missing skills</th><th>Status</th></tr>
+{% for c in r.companies %}<tr><td>{{c.company}}</td><td>{{c.role}}</td><td>{{c.match}}%</td><td>{{ c.missing|join(', ') or '—' }}</td>
+<td><span class="tag {{ c.status.split()[0]|lower }}">{{c.status}}</span></td></tr>{% endfor %}</table></section>
+<section class="card"><h2>Personalized Recommendations</h2><ul>{% for t in r.tips %}<li>{{t}}</li>{% else %}<li>You are on track. Keep applying.</li>{% endfor %}</ul>
+{% if p.get('role') %}<p class="muted">Target role: {{p.role}}</p>{% endif %}</section>{% endblock %}

@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerCompass</title><link rel="stylesheet" href="/static/style.css"></head><body>
+{% if session.uid %}<aside><div class="logo">&#129517; CareerCompass</div>
+{% for k,t in [('profile','Profile'),('skills','Skills'),('projects','Projects & Experience'),('certs','Certifications'),('preferences','Career Preference')] %}
+<a href="/step/{{k}}" class="{{ 'on' if request.path=='/step/'+k }}">{{t}}</a>{% endfor %}
+<a href="/reports" class="{{ 'on' if request.path=='/reports' }}">Reports</a><a href="/logout">Logout</a></aside>{% endif %}
+<main class="{{ 'full' if not session.uid }}">{% with m=get_flashed_messages() %}{% for x in m %}<p class="flash">{{x}}</p>{% endfor %}{% endwith %}
+{% block body %}{% endblock %}</main></body></html>

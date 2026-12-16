@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h1>{{title}}</h1><form method="post" class="card">
+{% for k,label,t in fields %}<label>{{label}}
+{% if t=='level' %}<select name="{{k}}"><option value="">Not known</option>{% for l in levels %}<option {{ 'selected' if p.get(k)==l }}>{{l}}</option>{% endfor %}</select>
+{% elif t=='area' %}<textarea name="{{k}}" rows="4">{{p.get(k,'')}}</textarea>
+{% else %}<input name="{{k}}" type="{{t}}" step="any" value="{{p.get(k,'')}}">{% endif %}</label>{% endfor %}
+<button>{{ 'Save & view reports' if nxt else 'Save & continue' }}</button></form>{% endblock %}
